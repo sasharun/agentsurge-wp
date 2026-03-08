@@ -12,6 +12,13 @@ export function useSettings() {
         [ dispatch ]
     );
 
+    const updateMeta = useCallback(
+        ( updates ) => {
+            dispatch( { type: 'SET_META', meta: updates } );
+        },
+        [ dispatch ]
+    );
+
     const save = useCallback( async () => {
         dispatch( { type: 'SET_UI', ui: { saving: true } } );
         try {
@@ -31,6 +38,7 @@ export function useSettings() {
         meta: state.meta,
         ui: state.ui,
         updateSettings,
+        updateMeta,
         save,
         regenerate,
     };

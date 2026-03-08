@@ -42,6 +42,8 @@ function reducer( state, action ) {
                 meta: action.meta,
                 ui: { ...state.ui, loaded: true },
             };
+        case 'SET_META':
+            return { ...state, meta: { ...state.meta, ...action.meta } };
         case 'SET_SETTINGS':
             return {
                 ...state,

@@ -5,7 +5,7 @@ import { useSettings } from '../hooks/useSettings';
 import { useSearch } from '../hooks/useSearch';
 
 export default function PostExcluder() {
-    const { settings, meta, updateSettings } = useSettings();
+    const { settings, meta, updateSettings, updateMeta } = useSettings();
     const { results, loading, search, clear } = useSearch( 'posts' );
     const [ query, setQuery ] = useState( '' );
 
@@ -16,11 +16,12 @@ export default function PostExcluder() {
         const current = settings.excluded_ids || [];
         if ( ! current.includes( post.id ) ) {
             updateSettings( { excluded_ids: [ ...current, post.id ] } );
-            // Update meta for display.
-            meta.excluded_posts = [
-                ...excludedPosts,
-                { id: post.id, title: post.title, type: post.type },
-            ];
+            updateMeta( {
+                excluded_posts: [
+                    ...excludedPosts,
+                    { id: post.id, title: post.title, type: post.type },
+                ],
+            } );
         }
         setQuery( '' );
         clear();
@@ -29,7 +30,9 @@ export default function PostExcluder() {
     function handleRemove( id ) {
         const current = settings.excluded_ids || [];
         updateSettings( { excluded_ids: current.filter( ( i ) => i !== id ) } );
-        meta.excluded_posts = excludedPosts.filter( ( p ) => p.id !== id );
+        updateMeta( {
+            excluded_posts: excludedPosts.filter( ( p ) => p.id !== id ),
+        } );
     }
 
     function handleInputChange( value ) {
@@ -59,7 +62,7 @@ export default function PostExcluder() {
                                 type="button"
                                 onClick={ () => handleRemove( post.id ) }
                                 className="as-ml-1 as-text-red-600 hover:as-text-red-700 as-font-bold as-cursor-pointer"
-                                aria-label={ __( 'Remove', 'agentsurge-wp' ) }
+                                aria-label={ `${ __( 'Remove', 'agentsurge-wp' ) } ${ post.title }` }
                             >
                                 &times;
                             </button>
@@ -88,20 +91,22 @@ export default function PostExcluder() {
                 { /* Dropdown results */ }
                 { results.length > 0 && (
                     <ul className="as-absolute as-z-10 as-w-full as-bg-white as-border as-border-wp-gray-300 as-rounded as-shadow-lg as-max-h-48 as-overflow-auto as-mt-1">
-                        { results.map( ( post ) => (
-                            <li key={ post.id }>
-                                <button
-                                    type="button"
-                                    onClick={ () => handleSelect( post ) }
-                                    className="as-w-full as-text-left as-px-3 as-py-2 as-text-sm hover:as-bg-wp-gray-50 as-cursor-pointer"
-                                >
-                                    { post.title }
-                                    <code className="as-text-xs as-text-wp-gray-400 as-ml-2">
-                                        { post.type } #{ post.id }
-                                    </code>
-                                </button>
-                            </li>
-                        ) ) }
+                        { results
+                            .filter( ( post ) => ! ( settings.excluded_ids || [] ).includes( post.id ) )
+                            .map( ( post ) => (
+                                <li key={ post.id }>
+                                    <button
+                                        type="button"
+                                        onClick={ () => handleSelect( post ) }
+                                        className="as-w-full as-text-left as-px-3 as-py-2 as-text-sm hover:as-bg-wp-gray-50 as-cursor-pointer"
+                                    >
+                                        { post.title }
+                                        <code className="as-text-xs as-text-wp-gray-400 as-ml-2">
+                                            { post.type } #{ post.id }
+                                        </code>
+                                    </button>
+                                </li>
+                            ) ) }
                     </ul>
                 ) }
             </div>

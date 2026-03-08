@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from '@wordpress/element';
+import { useState, useCallback, useRef, useEffect } from '@wordpress/element';
 import { searchPosts, searchTerms } from '../utils/api';
 
 export function useSearch( type = 'posts' ) {
@@ -35,6 +35,14 @@ export function useSearch( type = 'posts' ) {
 
     const clear = useCallback( () => {
         setResults( [] );
+    }, [] );
+
+    useEffect( () => {
+        return () => {
+            if ( timerRef.current ) {
+                clearTimeout( timerRef.current );
+            }
+        };
     }, [] );
 
     return { results, loading, search, clear };

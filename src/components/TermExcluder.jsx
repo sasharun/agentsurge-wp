@@ -1,16 +1,25 @@
 import { TextControl, SelectControl } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
-import { useState } from '@wordpress/element';
+import { useState, useEffect } from '@wordpress/element';
 import { useSettings } from '../hooks/useSettings';
 import { useSearch } from '../hooks/useSearch';
 
 export default function TermExcluder() {
-    const { settings, meta, updateSettings } = useSettings();
+    const { settings, meta, updateSettings, updateMeta } = useSettings();
     const { results, loading, search, clear } = useSearch( 'terms' );
     const [ query, setQuery ] = useState( '' );
-    const [ taxonomy, setTaxonomy ] = useState( 'category' );
+
+    const availableTaxonomies = meta.available_taxonomies || [];
+    const [ taxonomy, setTaxonomy ] = useState(
+        availableTaxonomies.length > 0 ? availableTaxonomies[ 0 ].name : 'category'
+    );
 
     const excludedTerms = meta.excluded_terms_resolved || [];
+
+    useEffect( () => {
+        clear();
+        setQuery( '' );
+    }, [ taxonomy ] );
 
     function handleSelect( term ) {
         const current = { ...( settings.excluded_terms || {} ) };
@@ -18,14 +27,12 @@ export default function TermExcluder() {
         if ( ! taxTerms.includes( term.id ) ) {
             current[ term.taxonomy ] = [ ...taxTerms, term.id ];
             updateSettings( { excluded_terms: current } );
-            meta.excluded_terms_resolved = [
-                ...excludedTerms,
-                {
-                    id: term.id,
-                    name: term.name,
-                    taxonomy: term.taxonomy,
-                },
-            ];
+            updateMeta( {
+                excluded_terms_resolved: [
+                    ...excludedTerms,
+                    { id: term.id, name: term.name, taxonomy: term.taxonomy },
+                ],
+            } );
         }
         setQuery( '' );
         clear();
@@ -40,9 +47,11 @@ export default function TermExcluder() {
             delete current[ tax ];
         }
         updateSettings( { excluded_terms: current } );
-        meta.excluded_terms_resolved = excludedTerms.filter(
-            ( t ) => ! ( t.id === termId && t.taxonomy === tax )
-        );
+        updateMeta( {
+            excluded_terms_resolved: excludedTerms.filter(
+                ( t ) => ! ( t.id === termId && t.taxonomy === tax )
+            ),
+        } );
     }
 
     function handleInputChange( value ) {
@@ -78,7 +87,7 @@ export default function TermExcluder() {
                                     handleRemove( term.id, term.taxonomy )
                                 }
                                 className="as-ml-1 as-text-red-600 hover:as-text-red-700 as-font-bold as-cursor-pointer"
-                                aria-label={ __( 'Remove', 'agentsurge-wp' ) }
+                                aria-label={ `${ __( 'Remove', 'agentsurge-wp' ) } ${ term.name }` }
                             >
                                 &times;
                             </button>
@@ -115,23 +124,28 @@ export default function TermExcluder() {
                     ) }
                     { results.length > 0 && (
                         <ul className="as-absolute as-z-10 as-w-full as-bg-white as-border as-border-wp-gray-300 as-rounded as-shadow-lg as-max-h-48 as-overflow-auto as-mt-1">
-                            { results.map( ( term ) => (
-                                <li key={ term.id }>
-                                    <button
-                                        type="button"
-                                        onClick={ () =>
-                                            handleSelect( term )
-                                        }
-                                        className="as-w-full as-text-left as-px-3 as-py-2 as-text-sm hover:as-bg-wp-gray-50 as-cursor-pointer"
-                                    >
-                                        { term.name }
-                                        <span className="as-text-xs as-text-wp-gray-400 as-ml-2">
-                                            ({ term.count }{ ' ' }
-                                            { __( 'posts', 'agentsurge-wp' ) })
-                                        </span>
-                                    </button>
-                                </li>
-                            ) ) }
+                            { results
+                                .filter( ( term ) => {
+                                    const taxTerms = ( settings.excluded_terms || {} )[ term.taxonomy ] || [];
+                                    return ! taxTerms.includes( term.id );
+                                } )
+                                .map( ( term ) => (
+                                    <li key={ term.id }>
+                                        <button
+                                            type="button"
+                                            onClick={ () =>
+                                                handleSelect( term )
+                                            }
+                                            className="as-w-full as-text-left as-px-3 as-py-2 as-text-sm hover:as-bg-wp-gray-50 as-cursor-pointer"
+                                        >
+                                            { term.name }
+                                            <span className="as-text-xs as-text-wp-gray-400 as-ml-2">
+                                                ({ term.count }{ ' ' }
+                                                { __( 'posts', 'agentsurge-wp' ) })
+                                            </span>
+                                        </button>
+                                    </li>
+                                ) ) }
                         </ul>
                     ) }
                 </div>
