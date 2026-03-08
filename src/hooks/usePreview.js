@@ -24,7 +24,10 @@ export function usePreview() {
                 .catch( () => {
                     dispatch( {
                         type: 'SET_PREVIEW',
-                        preview: { loading: false },
+                        preview: {
+                            loading: false,
+                            content: '⚠ Preview unavailable — check your settings and try again.',
+                        },
                     } );
                 } );
         },

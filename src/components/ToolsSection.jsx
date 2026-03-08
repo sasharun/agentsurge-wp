@@ -6,12 +6,19 @@ import { useSettings } from '../hooks/useSettings';
 export default function ToolsSection() {
     const { ui, save, regenerate } = useSettings();
     const [ flushed, setFlushed ] = useState( false );
+    const [ regenerating, setRegenerating ] = useState( false );
 
     async function handleRegenerate() {
+        if ( regenerating ) return;
         setFlushed( false );
-        await regenerate();
-        setFlushed( true );
-        setTimeout( () => setFlushed( false ), 3000 );
+        setRegenerating( true );
+        try {
+            await regenerate();
+            setFlushed( true );
+            setTimeout( () => setFlushed( false ), 3000 );
+        } finally {
+            setRegenerating( false );
+        }
     }
 
     return (
@@ -27,7 +34,7 @@ export default function ToolsSection() {
                         ? __( 'Saving...', 'agentsurge-wp' )
                         : __( 'Save Settings', 'agentsurge-wp' ) }
                 </Button>
-                <Button variant="secondary" onClick={ handleRegenerate }>
+                <Button variant="secondary" onClick={ handleRegenerate } isBusy={ regenerating } disabled={ regenerating }>
                     { __( 'Regenerate', 'agentsurge-wp' ) }
                 </Button>
                 { ui.dirty && (

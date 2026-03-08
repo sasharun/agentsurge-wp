@@ -1,12 +1,13 @@
 import { CheckboxControl } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import { useState, useEffect } from '@wordpress/element';
-import { DndContext, closestCenter } from '@dnd-kit/core';
+import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import {
     SortableContext,
     verticalListSortingStrategy,
     useSortable,
     arrayMove,
+    sortableKeyboardCoordinates,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useSettings } from '../hooks/useSettings';
@@ -55,6 +56,13 @@ export default function PostTypeSelector() {
     const { settings, meta, updateSettings } = useSettings();
     const [ orderedTypes, setOrderedTypes ] = useState( [] );
 
+    const sensors = useSensors(
+        useSensor( PointerSensor ),
+        useSensor( KeyboardSensor, {
+            coordinateGetter: sortableKeyboardCoordinates,
+        } )
+    );
+
     useEffect( () => {
         const enabled = settings.post_types || [];
         const all = meta.available_post_types.map( ( t ) => t.name );
@@ -63,7 +71,7 @@ export default function PostTypeSelector() {
             ...all.filter( ( n ) => ! enabled.includes( n ) ),
         ];
         setOrderedTypes( ordered );
-    }, [ meta.available_post_types ] );
+    }, [ meta.available_post_types, settings.post_types ] );
 
     const labelMap = {};
     meta.available_post_types.forEach( ( t ) => {
@@ -94,31 +102,34 @@ export default function PostTypeSelector() {
 
     return (
         <div className="as-mb-6">
-            <label className="as-block as-text-sm as-font-semibold as-text-wp-gray-700 as-mb-2">
-                { __( 'Include Post Types', 'agentsurge-wp' ) }
-            </label>
-            <p className="as-text-xs as-text-wp-gray-400 as-mb-3">
-                { __( 'Drag to reorder sections in llms.txt output.', 'agentsurge-wp' ) }
-            </p>
-            <DndContext
-                collisionDetection={ closestCenter }
-                onDragEnd={ handleDragEnd }
-            >
-                <SortableContext
-                    items={ orderedTypes }
-                    strategy={ verticalListSortingStrategy }
+            <fieldset className="as-border-0 as-p-0 as-m-0">
+                <legend className="as-block as-text-sm as-font-semibold as-text-wp-gray-700 as-mb-2">
+                    { __( 'Include Post Types', 'agentsurge-wp' ) }
+                </legend>
+                <p className="as-text-xs as-text-wp-gray-400 as-mb-3">
+                    { __( 'Drag to reorder sections in llms.txt output.', 'agentsurge-wp' ) }
+                </p>
+                <DndContext
+                    sensors={ sensors }
+                    collisionDetection={ closestCenter }
+                    onDragEnd={ handleDragEnd }
                 >
-                    { orderedTypes.map( ( name ) => (
-                        <SortableItem
-                            key={ name }
-                            id={ name }
-                            label={ labelMap[ name ] || name }
-                            checked={ ( settings.post_types || [] ).includes( name ) }
-                            onToggle={ handleToggle }
-                        />
-                    ) ) }
-                </SortableContext>
-            </DndContext>
+                    <SortableContext
+                        items={ orderedTypes }
+                        strategy={ verticalListSortingStrategy }
+                    >
+                        { orderedTypes.map( ( name ) => (
+                            <SortableItem
+                                key={ name }
+                                id={ name }
+                                label={ labelMap[ name ] || name }
+                                checked={ ( settings.post_types || [] ).includes( name ) }
+                                onToggle={ handleToggle }
+                            />
+                        ) ) }
+                    </SortableContext>
+                </DndContext>
+            </fieldset>
         </div>
     );
 }

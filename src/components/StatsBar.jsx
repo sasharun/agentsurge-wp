@@ -14,8 +14,8 @@ export default function StatsBar( { stats } ) {
                 { stats.post_count }{ ' ' }
                 { __( 'posts', 'agentsurge-wp' ) }
             </span>
-            <span>~{ stats.estimated_tokens.toLocaleString() } tokens</span>
-            <span>{ formatBytes( stats.file_size_bytes ) }</span>
+            <span>~{ ( stats.estimated_tokens ?? 0 ).toLocaleString() } tokens</span>
+            <span>{ formatBytes( stats.file_size_bytes ?? 0 ) }</span>
         </div>
     );
 }
