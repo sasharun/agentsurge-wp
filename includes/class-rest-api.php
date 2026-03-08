@@ -13,6 +13,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Rest_API {
 
+	private const NAMESPACE = 'agentsurge/v1';
+
 	private Generator $generator;
 	private Cache     $cache;
 
@@ -27,11 +29,9 @@ class Rest_API {
 	 * Register all REST routes.
 	 */
 	public function register_routes(): void {
-		$namespace = 'agentsurge/v1';
-
 		// POST /preview
 		register_rest_route(
-			$namespace,
+			self::NAMESPACE,
 			'/preview',
 			array(
 				'methods'             => \WP_REST_Server::CREATABLE,
@@ -54,7 +54,7 @@ class Rest_API {
 
 		// GET /settings
 		register_rest_route(
-			$namespace,
+			self::NAMESPACE,
 			'/settings',
 			array(
 				array(
@@ -78,7 +78,7 @@ class Rest_API {
 
 		// POST /cache/flush
 		register_rest_route(
-			$namespace,
+			self::NAMESPACE,
 			'/cache/flush',
 			array(
 				'methods'             => \WP_REST_Server::CREATABLE,
@@ -89,7 +89,7 @@ class Rest_API {
 
 		// GET /search/posts
 		register_rest_route(
-			$namespace,
+			self::NAMESPACE,
 			'/search/posts',
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
@@ -112,7 +112,7 @@ class Rest_API {
 
 		// GET /search/terms
 		register_rest_route(
-			$namespace,
+			self::NAMESPACE,
 			'/search/terms',
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
@@ -224,16 +224,14 @@ class Rest_API {
 			}
 		}
 
-		$response = array_merge(
-			$settings,
-			array(
-				'available_post_types' => $available_post_types,
-				'available_taxonomies' => $available_taxonomies,
-				'excluded_posts'       => $excluded_posts,
-				'excluded_terms'       => $excluded_terms,
-				'llms_url'             => home_url( '/llms.txt' ),
-				'llms_full_url'        => home_url( '/llms-full.txt' ),
-			)
+		$response = array(
+			'settings'             => $settings,
+			'excluded_posts'       => $excluded_posts,
+			'excluded_terms'       => $excluded_terms,
+			'available_post_types' => $available_post_types,
+			'available_taxonomies' => $available_taxonomies,
+			'llms_url'             => home_url( '/llms.txt' ),
+			'llms_full_url'        => home_url( '/llms-full.txt' ),
 		);
 
 		return new \WP_REST_Response( $response, 200 );
