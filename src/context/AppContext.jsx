@@ -74,20 +74,27 @@ export function AppProvider( { children } ) {
     const [ state, dispatch ] = useReducer( reducer, initialState );
 
     useEffect( () => {
-        fetchSettings().then( ( data ) => {
-            dispatch( {
-                type: 'INIT_LOADED',
-                settings: data.settings,
-                meta: {
-                    available_post_types: data.available_post_types,
-                    available_taxonomies: data.available_taxonomies,
-                    excluded_posts: data.excluded_posts,
-                    excluded_terms_resolved: data.excluded_terms,
-                    llms_url: data.llms_url,
-                    llms_full_url: data.llms_full_url,
-                },
+        fetchSettings()
+            .then( ( data ) => {
+                dispatch( {
+                    type: 'INIT_LOADED',
+                    settings: data.settings,
+                    meta: {
+                        available_post_types: data.available_post_types,
+                        available_taxonomies: data.available_taxonomies,
+                        excluded_posts: data.excluded_posts,
+                        excluded_terms_resolved: data.excluded_terms,
+                        llms_url: data.llms_url,
+                        llms_full_url: data.llms_full_url,
+                    },
+                } );
+            } )
+            .catch( () => {
+                dispatch( {
+                    type: 'SET_UI',
+                    ui: { loaded: true },
+                } );
             } );
-        } );
     }, [] );
 
     return (

@@ -265,9 +265,10 @@ class Rest_API {
 		$s         = $request->get_param( 's' );
 		$post_type = $request->get_param( 'post_type' );
 
-		$post_types = ( 'any' === $post_type )
-			? array_values( get_post_types( array( 'public' => true ) ) )
-			: array( $post_type );
+		$public_post_types = array_keys( get_post_types( array( 'public' => true ) ) );
+		$post_types        = ( 'any' === $post_type )
+			? $public_post_types
+			: ( in_array( $post_type, $public_post_types, true ) ? array( $post_type ) : $public_post_types );
 
 		$query = new \WP_Query(
 			array(

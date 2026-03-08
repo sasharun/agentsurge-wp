@@ -19,7 +19,7 @@ export default function TermExcluder() {
     useEffect( () => {
         clear();
         setQuery( '' );
-    }, [ taxonomy ] );
+    }, [ taxonomy, clear ] );
 
     function handleSelect( term ) {
         const current = { ...( settings.excluded_terms || {} ) };
