@@ -1,0 +1,370 @@
+<?php
+
+namespace AgentSurge;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * REST API controller for AgentSurge endpoints.
+ *
+ * Registers all /wp-json/agentsurge/v1/* routes.
+ */
+class Rest_API {
+
+	private Generator $generator;
+	private Cache     $cache;
+
+	public function __construct( Generator $generator, Cache $cache ) {
+		$this->generator = $generator;
+		$this->cache     = $cache;
+
+		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
+	}
+
+	/**
+	 * Register all REST routes.
+	 */
+	public function register_routes(): void {
+		$namespace = 'agentsurge/v1';
+
+		// POST /preview
+		register_rest_route(
+			$namespace,
+			'/preview',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'handle_preview' ),
+				'permission_callback' => array( $this, 'require_manage_options' ),
+				'args'                => array(
+					'type'     => array(
+						'type'              => 'string',
+						'enum'              => array( 'summary', 'full' ),
+						'default'           => 'summary',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'settings' => array(
+						'type'     => 'object',
+						'required' => true,
+					),
+				),
+			)
+		);
+
+		// GET /settings
+		register_rest_route(
+			$namespace,
+			'/settings',
+			array(
+				array(
+					'methods'             => \WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'handle_get_settings' ),
+					'permission_callback' => array( $this, 'require_manage_options' ),
+				),
+				array(
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'handle_save_settings' ),
+					'permission_callback' => array( $this, 'require_manage_options' ),
+					'args'                => array(
+						'settings' => array(
+							'type'     => 'object',
+							'required' => true,
+						),
+					),
+				),
+			)
+		);
+
+		// POST /cache/flush
+		register_rest_route(
+			$namespace,
+			'/cache/flush',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'handle_cache_flush' ),
+				'permission_callback' => array( $this, 'require_manage_options' ),
+			)
+		);
+
+		// GET /search/posts
+		register_rest_route(
+			$namespace,
+			'/search/posts',
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'handle_search_posts' ),
+				'permission_callback' => array( $this, 'require_manage_options' ),
+				'args'                => array(
+					's'         => array(
+						'type'              => 'string',
+						'default'           => '',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'post_type' => array(
+						'type'              => 'string',
+						'default'           => 'any',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+				),
+			)
+		);
+
+		// GET /search/terms
+		register_rest_route(
+			$namespace,
+			'/search/terms',
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'handle_search_terms' ),
+				'permission_callback' => array( $this, 'require_manage_options' ),
+				'args'                => array(
+					's'        => array(
+						'type'              => 'string',
+						'default'           => '',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'taxonomy' => array(
+						'type'              => 'string',
+						'default'           => 'category',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Permission callback: require manage_options capability.
+	 */
+	public function require_manage_options(): bool {
+		return current_user_can( 'manage_options' );
+	}
+
+	/**
+	 * POST /preview
+	 */
+	public function handle_preview( \WP_REST_Request $request ): \WP_REST_Response {
+		$type     = $request->get_param( 'type' );
+		$raw      = $request->get_param( 'settings' );
+		$settings = $this->sanitize_settings_input( (array) $raw );
+
+		$result = $this->generator->generate_preview( $settings, $type );
+
+		return new \WP_REST_Response( $result, 200 );
+	}
+
+	/**
+	 * GET /settings
+	 */
+	public function handle_get_settings( \WP_REST_Request $request ): \WP_REST_Response {
+		$defaults = array(
+			'site_description' => get_bloginfo( 'description' ),
+			'post_types'       => array( 'post', 'page' ),
+			'excluded_ids'     => array(),
+			'excluded_terms'   => array(),
+		);
+
+		$saved    = get_option( 'agentsurge_settings', $defaults );
+		$settings = wp_parse_args( $saved, $defaults );
+
+		// Available post types (excluding attachment).
+		$raw_post_types      = get_post_types( array( 'public' => true ), 'objects' );
+		$available_post_types = array();
+		foreach ( $raw_post_types as $pt ) {
+			if ( 'attachment' === $pt->name ) {
+				continue;
+			}
+			$available_post_types[] = array(
+				'name'  => $pt->name,
+				'label' => $pt->labels->name,
+			);
+		}
+
+		// Available taxonomies (public).
+		$raw_taxonomies      = get_taxonomies( array( 'public' => true ), 'objects' );
+		$available_taxonomies = array();
+		foreach ( $raw_taxonomies as $tax ) {
+			$available_taxonomies[] = array(
+				'name'  => $tax->name,
+				'label' => $tax->labels->name,
+			);
+		}
+
+		// Resolve excluded post IDs to objects.
+		$excluded_posts = array();
+		if ( ! empty( $settings['excluded_ids'] ) ) {
+			foreach ( $settings['excluded_ids'] as $post_id ) {
+				$post = get_post( (int) $post_id );
+				if ( $post ) {
+					$excluded_posts[] = array(
+						'id'    => $post->ID,
+						'title' => get_the_title( $post ),
+						'type'  => $post->post_type,
+					);
+				}
+			}
+		}
+
+		// Resolve excluded terms.
+		$excluded_terms = array();
+		if ( ! empty( $settings['excluded_terms'] ) ) {
+			foreach ( $settings['excluded_terms'] as $taxonomy => $term_ids ) {
+				foreach ( (array) $term_ids as $term_id ) {
+					$term = get_term( (int) $term_id, $taxonomy );
+					if ( $term && ! is_wp_error( $term ) ) {
+						$excluded_terms[] = array(
+							'id'       => $term->term_id,
+							'name'     => $term->name,
+							'taxonomy' => $term->taxonomy,
+							'count'    => $term->count,
+						);
+					}
+				}
+			}
+		}
+
+		$response = array_merge(
+			$settings,
+			array(
+				'available_post_types' => $available_post_types,
+				'available_taxonomies' => $available_taxonomies,
+				'excluded_posts'       => $excluded_posts,
+				'excluded_terms'       => $excluded_terms,
+				'llms_url'             => home_url( '/llms.txt' ),
+				'llms_full_url'        => home_url( '/llms-full.txt' ),
+			)
+		);
+
+		return new \WP_REST_Response( $response, 200 );
+	}
+
+	/**
+	 * POST /settings
+	 */
+	public function handle_save_settings( \WP_REST_Request $request ): \WP_REST_Response {
+		$raw       = $request->get_param( 'settings' );
+		$sanitized = $this->sanitize_settings_input( (array) $raw );
+
+		update_option( 'agentsurge_settings', $sanitized );
+
+		return new \WP_REST_Response( array( 'saved' => true ), 200 );
+	}
+
+	/**
+	 * POST /cache/flush
+	 */
+	public function handle_cache_flush( \WP_REST_Request $request ): \WP_REST_Response {
+		$this->cache->invalidate_all();
+
+		return new \WP_REST_Response( array( 'flushed' => true ), 200 );
+	}
+
+	/**
+	 * GET /search/posts
+	 */
+	public function handle_search_posts( \WP_REST_Request $request ): \WP_REST_Response {
+		$s         = $request->get_param( 's' );
+		$post_type = $request->get_param( 'post_type' );
+
+		$post_types = ( 'any' === $post_type )
+			? array_values( get_post_types( array( 'public' => true ) ) )
+			: array( $post_type );
+
+		$query = new \WP_Query(
+			array(
+				's'              => $s,
+				'post_type'      => $post_types,
+				'post_status'    => 'publish',
+				'posts_per_page' => 20,
+				'no_found_rows'  => true,
+			)
+		);
+
+		$results = array();
+		foreach ( $query->posts as $post ) {
+			$results[] = array(
+				'id'    => $post->ID,
+				'title' => get_the_title( $post ),
+				'type'  => $post->post_type,
+			);
+		}
+
+		return new \WP_REST_Response( $results, 200 );
+	}
+
+	/**
+	 * GET /search/terms
+	 */
+	public function handle_search_terms( \WP_REST_Request $request ): \WP_REST_Response {
+		$s        = $request->get_param( 's' );
+		$taxonomy = $request->get_param( 'taxonomy' );
+
+		$terms = get_terms(
+			array(
+				'taxonomy'   => $taxonomy,
+				'search'     => $s,
+				'number'     => 20,
+				'hide_empty' => false,
+			)
+		);
+
+		$results = array();
+		if ( ! is_wp_error( $terms ) ) {
+			foreach ( $terms as $term ) {
+				$results[] = array(
+					'id'       => $term->term_id,
+					'name'     => $term->name,
+					'taxonomy' => $term->taxonomy,
+					'count'    => $term->count,
+				);
+			}
+		}
+
+		return new \WP_REST_Response( $results, 200 );
+	}
+
+	/**
+	 * Sanitize raw settings input from REST request.
+	 *
+	 * @param array $raw Raw settings array from request.
+	 * @return array Sanitized settings.
+	 */
+	private function sanitize_settings_input( array $raw ): array {
+		$sanitized = array();
+
+		// site_description.
+		if ( isset( $raw['site_description'] ) ) {
+			$sanitized['site_description'] = sanitize_textarea_field( $raw['site_description'] );
+		}
+
+		// post_types: intersect with valid public post types.
+		if ( isset( $raw['post_types'] ) && is_array( $raw['post_types'] ) ) {
+			$valid_post_types          = array_keys( get_post_types( array( 'public' => true ) ) );
+			$sanitized['post_types']   = array_values( array_intersect( $raw['post_types'], $valid_post_types ) );
+		}
+
+		// excluded_ids: absint each, filter zeros.
+		if ( isset( $raw['excluded_ids'] ) && is_array( $raw['excluded_ids'] ) ) {
+			$sanitized['excluded_ids'] = array_values(
+				array_filter(
+					array_map( 'absint', $raw['excluded_ids'] )
+				)
+			);
+		}
+
+		// excluded_terms: taxonomy => term_ids[].
+		if ( isset( $raw['excluded_terms'] ) && is_array( $raw['excluded_terms'] ) ) {
+			$sanitized['excluded_terms'] = array();
+			foreach ( $raw['excluded_terms'] as $taxonomy => $term_ids ) {
+				$taxonomy = sanitize_key( $taxonomy );
+				if ( ! taxonomy_exists( $taxonomy ) ) {
+					continue;
+				}
+				$sanitized['excluded_terms'][ $taxonomy ] = array_map( 'absint', (array) $term_ids );
+			}
+		}
+
+		return $sanitized;
+	}
+}

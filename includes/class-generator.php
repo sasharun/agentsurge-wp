@@ -58,8 +58,8 @@ class Generator {
 	/**
 	 * Generate summary llms.txt.
 	 */
-	private function generate_summary(): string {
-		$settings = $this->get_settings();
+	private function generate_summary( ?array $settings = null ): string {
+		$settings = $settings ?? $this->get_settings();
 		$lines    = array();
 
 		// Header.
@@ -76,10 +76,10 @@ class Generator {
 		}
 
 		// Group posts by post type.
-		$post_types = $this->get_enabled_post_types();
+		$post_types = $this->get_enabled_post_types( $settings );
 
 		foreach ( $post_types as $post_type ) {
-			$posts = $this->query_posts( $post_type );
+			$posts = $this->query_posts( $post_type, $settings );
 			if ( empty( $posts ) ) {
 				continue;
 			}
@@ -111,8 +111,8 @@ class Generator {
 	/**
 	 * Generate full llms-full.txt with complete content.
 	 */
-	private function generate_full(): string {
-		$settings = $this->get_settings();
+	private function generate_full( ?array $settings = null ): string {
+		$settings = $settings ?? $this->get_settings();
 		$lines    = array();
 
 		// Header.
@@ -129,10 +129,10 @@ class Generator {
 		}
 
 		// Group posts by post type.
-		$post_types = $this->get_enabled_post_types();
+		$post_types = $this->get_enabled_post_types( $settings );
 
 		foreach ( $post_types as $post_type ) {
-			$posts = $this->query_posts( $post_type );
+			$posts = $this->query_posts( $post_type, $settings );
 			if ( empty( $posts ) ) {
 				continue;
 			}
@@ -171,8 +171,8 @@ class Generator {
 	 *
 	 * @return \WP_Post[]
 	 */
-	private function query_posts( string $post_type ): array {
-		$settings = $this->get_settings();
+	private function query_posts( string $post_type, ?array $settings = null ): array {
+		$settings = $settings ?? $this->get_settings();
 
 		$args = array(
 			'post_type'      => $post_type,
@@ -303,11 +303,42 @@ class Generator {
 	 *
 	 * @return string[]
 	 */
-	private function get_enabled_post_types(): array {
-		$settings   = $this->get_settings();
+	private function get_enabled_post_types( ?array $settings = null ): array {
+		$settings   = $settings ?? $this->get_settings();
 		$post_types = $settings['post_types'] ?? array( 'post', 'page' );
 
 		return array_filter( $post_types, 'post_type_exists' );
+	}
+
+	/**
+	 * Generate a preview using the provided settings, without touching the cache.
+	 *
+	 * @param array  $settings Plugin settings to use for generation.
+	 * @param string $type     'summary' or 'full'.
+	 * @return array{content: string, stats: array{post_count: int, estimated_tokens: int, file_size_bytes: int}}
+	 */
+	public function generate_preview( array $settings, string $type = 'summary' ): array {
+		$content = ( 'full' === $type )
+			? $this->generate_full( $settings )
+			: $this->generate_summary( $settings );
+
+		$bytes  = strlen( $content );
+		$tokens = (int) ( $bytes / 4 );
+
+		$post_count = 0;
+		$post_types = $settings['post_types'] ?? array( 'post', 'page' );
+		foreach ( $post_types as $pt ) {
+			$post_count += count( $this->query_posts( $pt, $settings ) );
+		}
+
+		return array(
+			'content' => $content,
+			'stats'   => array(
+				'post_count'       => $post_count,
+				'estimated_tokens' => $tokens,
+				'file_size_bytes'  => $bytes,
+			),
+		);
 	}
 
 	/**

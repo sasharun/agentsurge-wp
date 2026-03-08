@@ -23,6 +23,7 @@ final class Plugin {
 	private Rewrite   $rewrite;
 	private Settings  $settings;
 	private Cache     $cache;
+	private Rest_API  $rest_api;
 
 	/**
 	 * Get the singleton instance.
@@ -42,6 +43,7 @@ final class Plugin {
 		$this->generator = new Generator( $this->cache );
 		$this->rewrite   = new Rewrite( $this->generator, $this->cache );
 		$this->settings  = new Settings( $this->cache );
+		$this->rest_api  = new Rest_API( $this->generator, $this->cache );
 
 		$this->register_hooks();
 	}
