@@ -3,6 +3,8 @@ import { Spinner } from '@wordpress/components';
 import { AppProvider, useAppState } from './context/AppContext';
 import Header from './components/Header';
 import Layout from './components/Layout';
+import SettingsPanel from './components/SettingsPanel';
+import PreviewPanel from './components/PreviewPanel';
 import './index.css';
 
 function AppContent() {
@@ -20,8 +22,8 @@ function AppContent() {
         <>
             <Header />
             <Layout
-                main={ <div className="as-text-wp-gray-500 as-p-6">Settings panel coming soon...</div> }
-                sidebar={ <div className="as-text-wp-gray-500 as-p-6">Preview panel coming soon...</div> }
+                main={ <SettingsPanel /> }
+                sidebar={ <PreviewPanel /> }
             />
         </>
     );
