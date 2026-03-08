@@ -1,0 +1,32 @@
+{
+	"name": "agentsurge/agentsurge-wp",
+	"description": "Auto-generate llms.txt for your WordPress site",
+	"type": "wordpress-plugin",
+	"license": "GPL-2.0-or-later",
+	"authors": [
+		{
+			"name": "AgentSurge",
+			"homepage": "https://agentsurge.com"
+		}
+	],
+	"require": {
+		"php": ">=8.0"
+	},
+	"require-dev": {
+		"wp-coding-standards/wpcs": "^3.0",
+		"phpcompatibility/phpcompatibility-wp": "^2.1",
+		"dealerdirect/phpcodesniffer-composer-installer": "^1.0",
+		"phpunit/phpunit": "^9.6",
+		"yoast/phpunit-polyfills": "^2.0"
+	},
+	"config": {
+		"allow-plugins": {
+			"dealerdirect/phpcodesniffer-composer-installer": true
+		}
+	},
+	"scripts": {
+		"lint": "phpcs --standard=WordPress --extensions=php --ignore=vendor,tests,node_modules .",
+		"lint:fix": "phpcbf --standard=WordPress --extensions=php --ignore=vendor,tests,node_modules .",
+		"test": "phpunit"
+	}
+}
