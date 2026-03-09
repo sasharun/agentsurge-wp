@@ -413,7 +413,8 @@ class Generator {
 		$content = preg_replace( '/\s+/', ' ', trim( $content ) );
 
 		// Find first sentence that is at least 40 characters long.
-		if ( preg_match( '/^(.{40,250}[.!?])(?:\s|$)/', $content, $m ) ) {
+		// Use [^.!?] to stop at the first sentence boundary (non-greedy alternative).
+		if ( preg_match( '/^([^.!?]{39,249}[.!?])(?:\s|$)/', $content, $m ) ) {
 			return trim( $m[1] );
 		}
 
