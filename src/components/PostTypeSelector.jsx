@@ -1,7 +1,14 @@
 import { CheckboxControl } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
-import { useState, useEffect } from '@wordpress/element';
-import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
+import { useState, useEffect, useCallback } from '@wordpress/element';
+import {
+    DndContext,
+    closestCenter,
+    KeyboardSensor,
+    PointerSensor,
+    useSensor,
+    useSensors,
+} from '@dnd-kit/core';
 import {
     SortableContext,
     verticalListSortingStrategy,
@@ -13,7 +20,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { useSettings } from '../hooks/useSettings';
 
 function SortableItem( { id, label, checked, onToggle } ) {
-    const { attributes, listeners, setNodeRef, transform, transition } =
+    const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
         useSortable( { id } );
 
     const style = {
@@ -25,22 +32,27 @@ function SortableItem( { id, label, checked, onToggle } ) {
         <div
             ref={ setNodeRef }
             style={ style }
-            className="as-flex as-items-center as-gap-3 as-p-3 as-bg-white as-border as-border-wp-gray-200 as-rounded as-mb-2 as-cursor-default"
+            className={ `as-flex as-items-center as-gap-3 as-px-3 as-py-2.5 as-bg-neutral-0 as-border as-rounded-md as-mb-1.5 as-transition-colors as-duration-100 ${
+                isDragging
+                    ? 'as-border-neutral-900 as-shadow-sm as-opacity-90'
+                    : 'as-border-neutral-200 hover:as-border-neutral-300'
+            }` }
         >
             <span
                 { ...attributes }
                 { ...listeners }
-                className="as-cursor-grab as-text-wp-gray-400 as-select-none"
+                className="as-cursor-grab as-text-neutral-300 hover:as-text-neutral-500 as-select-none as-text-base as-leading-none as-transition-colors"
                 title={ __( 'Drag to reorder', 'agentsurge-wp' ) }
             >
-                &#x2630;
+                ⠿
             </span>
             <CheckboxControl
                 label={
                     <>
-                        { label }{ ' ' }
-                        <code className="as-text-xs as-text-wp-gray-400">
-                            ({ id })
+                        <span className="as-text-neutral-900">{ label }</span>
+                        { ' ' }
+                        <code className="as-text-[11px] as-text-neutral-400 as-font-mono">
+                            { id }
                         </code>
                     </>
                 }
@@ -58,14 +70,12 @@ export default function PostTypeSelector() {
 
     const sensors = useSensors(
         useSensor( PointerSensor ),
-        useSensor( KeyboardSensor, {
-            coordinateGetter: sortableKeyboardCoordinates,
-        } )
+        useSensor( KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates } )
     );
 
     useEffect( () => {
         const enabled = settings.post_types || [];
-        const all = meta.available_post_types.map( ( t ) => t.name );
+        const all     = meta.available_post_types.map( ( t ) => t.name );
         const ordered = [
             ...enabled.filter( ( n ) => all.includes( n ) ),
             ...all.filter( ( n ) => ! enabled.includes( n ) ),
@@ -78,13 +88,16 @@ export default function PostTypeSelector() {
         labelMap[ t.name ] = t.label;
     } );
 
-    function handleToggle( name ) {
-        const current = settings.post_types || [];
-        const next = current.includes( name )
-            ? current.filter( ( n ) => n !== name )
-            : [ ...current, name ];
-        updateSettings( { post_types: next } );
-    }
+    const handleToggle = useCallback(
+        ( name ) => {
+            const current = settings.post_types || [];
+            const next    = current.includes( name )
+                ? current.filter( ( n ) => n !== name )
+                : [ ...current, name ];
+            updateSettings( { post_types: next } );
+        },
+        [ settings.post_types, updateSettings ]
+    );
 
     function handleDragEnd( event ) {
         const { active, over } = event;
@@ -95,41 +108,39 @@ export default function PostTypeSelector() {
         const newOrder = arrayMove( orderedTypes, oldIndex, newIndex );
         setOrderedTypes( newOrder );
 
-        const checked = settings.post_types || [];
+        const checked   = settings.post_types || [];
         const reordered = newOrder.filter( ( n ) => checked.includes( n ) );
         updateSettings( { post_types: reordered } );
     }
 
     return (
-        <div className="as-mb-6">
-            <fieldset className="as-border-0 as-p-0 as-m-0">
-                <legend className="as-block as-text-sm as-font-semibold as-text-wp-gray-700 as-mb-2">
-                    { __( 'Include Post Types', 'agentsurge-wp' ) }
-                </legend>
-                <p className="as-text-xs as-text-wp-gray-400 as-mb-3">
-                    { __( 'Drag to reorder sections in llms.txt output.', 'agentsurge-wp' ) }
-                </p>
-                <DndContext
-                    sensors={ sensors }
-                    collisionDetection={ closestCenter }
-                    onDragEnd={ handleDragEnd }
+        <div>
+            <p className="as-text-2xs as-font-semibold as-uppercase as-tracking-widest as-text-neutral-400 as-mb-3">
+                { __( 'Content Types', 'agentsurge-wp' ) }
+            </p>
+            <p className="as-text-[12px] as-text-neutral-400 as-mb-3 as--mt-1">
+                { __( 'Drag to reorder sections in llms.txt.', 'agentsurge-wp' ) }
+            </p>
+            <DndContext
+                sensors={ sensors }
+                collisionDetection={ closestCenter }
+                onDragEnd={ handleDragEnd }
+            >
+                <SortableContext
+                    items={ orderedTypes }
+                    strategy={ verticalListSortingStrategy }
                 >
-                    <SortableContext
-                        items={ orderedTypes }
-                        strategy={ verticalListSortingStrategy }
-                    >
-                        { orderedTypes.map( ( name ) => (
-                            <SortableItem
-                                key={ name }
-                                id={ name }
-                                label={ labelMap[ name ] || name }
-                                checked={ ( settings.post_types || [] ).includes( name ) }
-                                onToggle={ handleToggle }
-                            />
-                        ) ) }
-                    </SortableContext>
-                </DndContext>
-            </fieldset>
+                    { orderedTypes.map( ( name ) => (
+                        <SortableItem
+                            key={ name }
+                            id={ name }
+                            label={ labelMap[ name ] || name }
+                            checked={ ( settings.post_types || [] ).includes( name ) }
+                            onToggle={ handleToggle }
+                        />
+                    ) ) }
+                </SortableContext>
+            </DndContext>
         </div>
     );
 }
