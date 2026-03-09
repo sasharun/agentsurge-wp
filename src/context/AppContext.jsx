@@ -17,6 +17,7 @@ const initialState = {
         excluded_terms_resolved: [],
         llms_url: '',
         llms_full_url: '',
+        is_first_run: false,
     },
     preview: {
         content: '',
@@ -86,6 +87,7 @@ export function AppProvider( { children } ) {
                         excluded_terms_resolved: data.excluded_terms,
                         llms_url: data.llms_url,
                         llms_full_url: data.llms_full_url,
+                        is_first_run: data.is_first_run || false,
                     },
                 } );
             } )

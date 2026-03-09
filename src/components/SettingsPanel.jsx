@@ -3,15 +3,27 @@ import PostTypeSelector from './PostTypeSelector';
 import PostExcluder from './PostExcluder';
 import TermExcluder from './TermExcluder';
 import ToolsSection from './ToolsSection';
+import FirstRunNotice from './FirstRunNotice';
+
+function Divider() {
+    return <div className="as-border-t as-border-neutral-100 as-my-5" />;
+}
 
 export default function SettingsPanel() {
     return (
-        <div className="as-bg-white as-border as-border-wp-gray-300 as-rounded as-p-6">
-            <SiteDescription />
-            <PostTypeSelector />
-            <PostExcluder />
-            <TermExcluder />
-            <ToolsSection />
+        <div className="as-bg-neutral-0 as-border as-border-neutral-200 as-rounded-lg as-overflow-hidden">
+            <FirstRunNotice />
+            <div className="as-p-6">
+                <SiteDescription />
+                <Divider />
+                <PostTypeSelector />
+                <Divider />
+                <PostExcluder />
+                <Divider />
+                <TermExcluder />
+                <Divider />
+                <ToolsSection />
+            </div>
         </div>
     );
 }
