@@ -12,7 +12,7 @@ function AppContent() {
 
     if ( ! state.ui.loaded ) {
         return (
-            <div className="as-flex as-items-center as-justify-center as-py-20">
+            <div className="as-flex as-items-center as-justify-center as-h-48">
                 <Spinner />
             </div>
         );
