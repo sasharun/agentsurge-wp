@@ -1,55 +1,77 @@
-import { Button, ButtonGroup } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
+import { useState } from '@wordpress/element';
 import { usePreview } from '../hooks/usePreview';
 import PreviewContent from './PreviewContent';
 import StatsBar from './StatsBar';
 
 export default function PreviewPanel() {
     const { preview, setTab, setViewMode } = usePreview();
+    const [ copied, setCopied ]            = useState( false );
+
+    function handleCopy() {
+        if ( ! preview.content ) return;
+        navigator.clipboard.writeText( preview.content ).then( () => {
+            setCopied( true );
+            setTimeout( () => setCopied( false ), 1500 );
+        } );
+    }
 
     return (
-        <div className="as-bg-white as-border as-border-wp-gray-300 as-rounded as-overflow-hidden">
-            { /* Header */ }
-            <div className="as-flex as-items-center as-justify-between as-px-4 as-py-3 as-border-b as-border-wp-gray-200">
-                <span className="as-font-semibold as-text-sm as-text-wp-gray-700">
-                    { __( 'Preview', 'agentsurge-wp' ) }
-                </span>
-                <ButtonGroup>
-                    <Button
-                        variant={ preview.activeTab === 'summary' ? 'primary' : 'secondary' }
-                        size="small"
-                        onClick={ () => setTab( 'summary' ) }
-                    >
-                        llms.txt
-                    </Button>
-                    <Button
-                        variant={ preview.activeTab === 'full' ? 'primary' : 'secondary' }
-                        size="small"
-                        onClick={ () => setTab( 'full' ) }
-                    >
-                        llms-full.txt
-                    </Button>
-                </ButtonGroup>
-            </div>
+        <div className="as-bg-neutral-0 as-border as-border-neutral-200 as-rounded-lg as-overflow-hidden">
+            { /* Tab bar */ }
+            <div className="as-flex as-items-center as-justify-between as-px-4 as-border-b as-border-neutral-200 as-bg-neutral-50">
+                <div className="as-flex as-gap-0">
+                    { [ 'summary', 'full' ].map( ( tab ) => (
+                        <button
+                            key={ tab }
+                            type="button"
+                            onClick={ () => setTab( tab ) }
+                            className={ `as-px-3 as-py-3 as-text-[13px] as-font-medium as-border-b-2 as-transition-colors as-duration-100 as-cursor-pointer as-bg-transparent as-border-x-0 as-border-t-0 ${
+                                preview.activeTab === tab
+                                    ? 'as-border-b-neutral-900 as-text-neutral-900'
+                                    : 'as-border-b-transparent as-text-neutral-400 hover:as-text-neutral-700'
+                            }` }
+                        >
+                            { tab === 'summary' ? 'llms.txt' : 'llms-full.txt' }
+                        </button>
+                    ) ) }
+                </div>
 
-            { /* View mode toggle */ }
-            <div className="as-flex as-gap-1 as-px-4 as-pt-2">
-                { [ 'source', 'rendered' ].map( ( mode ) => (
+                <div className="as-flex as-items-center as-gap-3">
+                    { /* Source / Rendered toggle */ }
+                    <span className="as-text-[12px]">
+                        { [ 'source', 'rendered' ].map( ( mode, i ) => (
+                            <span key={ mode }>
+                                { i > 0 && (
+                                    <span className="as-text-neutral-300 as-mx-1">·</span>
+                                ) }
+                                <button
+                                    type="button"
+                                    onClick={ () => setViewMode( mode ) }
+                                    className={ `as-cursor-pointer as-bg-transparent as-border-0 as-p-0 as-font-medium as-transition-colors as-duration-100 ${
+                                        preview.viewMode === mode
+                                            ? 'as-text-neutral-900'
+                                            : 'as-text-neutral-400 hover:as-text-neutral-700'
+                                    }` }
+                                >
+                                    { mode === 'source'
+                                        ? __( 'Source', 'agentsurge-wp' )
+                                        : __( 'Rendered', 'agentsurge-wp' ) }
+                                </button>
+                            </span>
+                        ) ) }
+                    </span>
+
+                    { /* Copy button */ }
                     <button
-                        key={ mode }
                         type="button"
-                        onClick={ () => setViewMode( mode ) }
-                        className={ `as-text-xs as-px-2 as-py-1 as-rounded ${
-                            preview.viewMode === mode
-                                ? 'as-bg-wp-gray-700 as-text-white'
-                                : 'as-text-wp-gray-400 hover:as-text-wp-gray-600'
-                        }` }
+                        onClick={ handleCopy }
+                        disabled={ ! preview.content || preview.loading }
+                        className="as-text-[12px] as-px-2 as-py-0.5 as-rounded as-border as-border-neutral-200 as-text-neutral-500 hover:as-text-neutral-900 hover:as-border-neutral-300 as-transition-colors as-duration-100 as-cursor-pointer as-bg-transparent disabled:as-opacity-30 disabled:as-cursor-not-allowed"
                     >
-                        { mode === 'source'
-                            ? __( 'Source', 'agentsurge-wp' )
-                            : __( 'Rendered', 'agentsurge-wp' ) }
+                        { copied ? __( 'Copied!', 'agentsurge-wp' ) : __( 'Copy', 'agentsurge-wp' ) }
                     </button>
-                ) ) }
+                </div>
             </div>
 
             { /* Content */ }
