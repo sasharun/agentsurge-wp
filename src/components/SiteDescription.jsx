@@ -8,9 +8,9 @@ export default function SiteDescription() {
     return (
         <div>
             <TextareaControl
-                label={ __( 'Site Description', 'agentsurge-wp' ) }
+                label={ __( 'Intro Blockquote', 'agentsurge-wp' ) }
                 help={ __(
-                    'Appears as the introductory blockquote in llms.txt. Auto-filled from your site data if left unchanged.',
+                    'Appears as > blockquote below the title. Describe what your site is about in 1–3 sentences for AI agents.',
                     'agentsurge-wp'
                 ) }
                 value={ settings.site_description }

@@ -223,14 +223,35 @@ class Rest_API {
 			}
 		}
 
+		// Resolve featured post IDs to display objects.
+		$featured_posts_resolved = array();
+		if ( ! empty( $settings['featured_posts'] ) ) {
+			foreach ( $settings['featured_posts'] as $fp ) {
+				$post_id = (int) ( $fp['id'] ?? 0 );
+				if ( $post_id <= 0 ) {
+					continue;
+				}
+				$post = get_post( $post_id );
+				if ( $post ) {
+					$featured_posts_resolved[] = array(
+						'id'          => $post->ID,
+						'title'       => get_the_title( $post ),
+						'type'        => $post->post_type,
+						'description' => $fp['description'] ?? '',
+					);
+				}
+			}
+		}
+
 		$response = array(
-			'settings'             => $settings,
-			'is_first_run'         => $is_first_run,
-			'excluded_posts'       => $excluded_posts,
-			'excluded_terms'       => $excluded_terms,
-			'available_post_types' => $available_post_types,
-			'available_taxonomies' => $available_taxonomies,
-			'llms_url'             => home_url( '/llms.txt' ),
+			'settings'               => $settings,
+			'is_first_run'           => $is_first_run,
+			'excluded_posts'         => $excluded_posts,
+			'excluded_terms'         => $excluded_terms,
+			'featured_posts_resolved' => $featured_posts_resolved,
+			'available_post_types'   => $available_post_types,
+			'available_taxonomies'   => $available_taxonomies,
+			'llms_url'               => home_url( '/llms.txt' ),
 		);
 
 		return new \WP_REST_Response( $response, 200 );
@@ -360,6 +381,30 @@ class Rest_API {
 					continue;
 				}
 				$sanitized['excluded_terms'][ $taxonomy ] = array_map( 'absint', (array) $term_ids );
+			}
+		}
+
+		// featured_posts_label.
+		if ( isset( $raw['featured_posts_label'] ) ) {
+			$label = sanitize_text_field( $raw['featured_posts_label'] );
+			$sanitized['featured_posts_label'] = ! empty( $label ) ? $label : 'Highlights';
+		}
+
+		// featured_posts: array of { id, description }.
+		if ( isset( $raw['featured_posts'] ) && is_array( $raw['featured_posts'] ) ) {
+			$sanitized['featured_posts'] = array();
+			foreach ( $raw['featured_posts'] as $fp ) {
+				if ( ! is_array( $fp ) ) {
+					continue;
+				}
+				$post_id = absint( $fp['id'] ?? 0 );
+				if ( $post_id <= 0 ) {
+					continue;
+				}
+				$sanitized['featured_posts'][] = array(
+					'id'          => $post_id,
+					'description' => sanitize_text_field( $fp['description'] ?? '' ),
+				);
 			}
 		}
 

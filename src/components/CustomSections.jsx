@@ -1,9 +1,46 @@
 import { __ } from '@wordpress/i18n';
+import { useState, useRef } from '@wordpress/element';
+import {
+    DndContext,
+    closestCenter,
+    KeyboardSensor,
+    PointerSensor,
+    useSensor,
+    useSensors,
+} from '@dnd-kit/core';
+import {
+    SortableContext,
+    verticalListSortingStrategy,
+    useSortable,
+    arrayMove,
+    sortableKeyboardCoordinates,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { useSettings } from '../hooks/useSettings';
 
-function SectionItem( { item, onUpdate, onRemove } ) {
+function genId() {
+    return Math.random().toString( 36 ).slice( 2 );
+}
+
+function SectionItem( { id, item, onUpdate, onRemove } ) {
+    const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
+        useSortable( { id } );
+
+    const style = { transform: CSS.Transform.toString( transform ), transition };
+
     return (
-        <div className="as-flex as-gap-1.5 as-items-start as-mb-1.5">
+        <div
+            ref={ setNodeRef }
+            style={ style }
+            className={ `as-flex as-gap-1.5 as-items-center as-mb-1.5 ${ isDragging ? 'as-opacity-80' : '' }` }
+        >
+            <span
+                { ...attributes }
+                { ...listeners }
+                className="as-cursor-grab as-text-neutral-300 hover:as-text-neutral-500 as-select-none as-text-base as-leading-none as-flex-shrink-0"
+            >
+                ⠿
+            </span>
             <input
                 type="text"
                 placeholder={ __( 'Title', 'agentsurge-wp' ) }
@@ -28,7 +65,7 @@ function SectionItem( { item, onUpdate, onRemove } ) {
             <button
                 type="button"
                 onClick={ onRemove }
-                className="as-text-neutral-400 hover:as-text-neutral-900 as-cursor-pointer as-bg-transparent as-border-0 as-p-0 as-text-lg as-leading-none as-flex-shrink-0 as-mt-1"
+                className="as-text-neutral-400 hover:as-text-neutral-900 as-cursor-pointer as-bg-transparent as-border-0 as-p-0 as-text-lg as-leading-none as-flex-shrink-0"
                 aria-label={ __( 'Remove link', 'agentsurge-wp' ) }
             >
                 ×
@@ -38,6 +75,20 @@ function SectionItem( { item, onUpdate, onRemove } ) {
 }
 
 function CustomSection( { section, onUpdate, onRemove } ) {
+    // Stable dnd-kit IDs live in local state, not persisted.
+    const idsRef = useRef( section.items.map( () => genId() ) );
+
+    // Ensure IDs array stays in sync with items length.
+    while ( idsRef.current.length < section.items.length ) {
+        idsRef.current.push( genId() );
+    }
+    const itemIds = idsRef.current.slice( 0, section.items.length );
+
+    const sensors = useSensors(
+        useSensor( PointerSensor ),
+        useSensor( KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates } )
+    );
+
     function updateItem( index, updated ) {
         onUpdate( {
             ...section,
@@ -46,14 +97,26 @@ function CustomSection( { section, onUpdate, onRemove } ) {
     }
 
     function removeItem( index ) {
+        idsRef.current.splice( index, 1 );
         onUpdate( { ...section, items: section.items.filter( ( _, i ) => i !== index ) } );
     }
 
     function addItem() {
+        idsRef.current.push( genId() );
         onUpdate( {
             ...section,
             items: [ ...section.items, { title: '', url: '', description: '' } ],
         } );
+    }
+
+    function handleDragEnd( event ) {
+        const { active, over } = event;
+        if ( ! over || active.id === over.id ) return;
+
+        const oldIndex = itemIds.indexOf( active.id );
+        const newIndex = itemIds.indexOf( over.id );
+        idsRef.current = arrayMove( idsRef.current, oldIndex, newIndex );
+        onUpdate( { ...section, items: arrayMove( section.items, oldIndex, newIndex ) } );
     }
 
     return (
@@ -77,7 +140,7 @@ function CustomSection( { section, onUpdate, onRemove } ) {
 
             { section.items.length > 0 && (
                 <div className="as-mb-2">
-                    <div className="as-flex as-gap-1.5 as-mb-1">
+                    <div className="as-flex as-gap-1.5 as-mb-1 as-pl-5">
                         <span className="as-flex-1 as-text-[11px] as-text-neutral-400 as-uppercase as-tracking-wider">
                             { __( 'Title', 'agentsurge-wp' ) }
                         </span>
@@ -89,14 +152,23 @@ function CustomSection( { section, onUpdate, onRemove } ) {
                         </span>
                         <span className="as-w-4" />
                     </div>
-                    { section.items.map( ( item, i ) => (
-                        <SectionItem
-                            key={ i }
-                            item={ item }
-                            onUpdate={ ( updated ) => updateItem( i, updated ) }
-                            onRemove={ () => removeItem( i ) }
-                        />
-                    ) ) }
+                    <DndContext
+                        sensors={ sensors }
+                        collisionDetection={ closestCenter }
+                        onDragEnd={ handleDragEnd }
+                    >
+                        <SortableContext items={ itemIds } strategy={ verticalListSortingStrategy }>
+                            { section.items.map( ( item, i ) => (
+                                <SectionItem
+                                    key={ itemIds[ i ] }
+                                    id={ itemIds[ i ] }
+                                    item={ item }
+                                    onUpdate={ ( updated ) => updateItem( i, updated ) }
+                                    onRemove={ () => removeItem( i ) }
+                                />
+                            ) ) }
+                        </SortableContext>
+                    </DndContext>
                 </div>
             ) }
 

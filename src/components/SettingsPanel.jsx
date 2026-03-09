@@ -1,4 +1,5 @@
 import SiteDescription from './SiteDescription';
+import FeaturedPosts from './FeaturedPosts';
 import PostTypeSelector from './PostTypeSelector';
 import PostExcluder from './PostExcluder';
 import TermExcluder from './TermExcluder';
@@ -16,6 +17,8 @@ export default function SettingsPanel() {
             <FirstRunNotice />
             <div className="as-p-6">
                 <SiteDescription />
+                <Divider />
+                <FeaturedPosts />
                 <Divider />
                 <PostTypeSelector />
                 <Divider />

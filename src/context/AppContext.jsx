@@ -11,14 +11,16 @@ const initialState = {
         excluded_terms: {},
         max_posts_per_type: 50,
         custom_sections: [],
+        featured_posts: [],
+        featured_posts_label: 'Highlights',
     },
     meta: {
         available_post_types: [],
         available_taxonomies: [],
         excluded_posts: [],
         excluded_terms_resolved: [],
+        featured_posts_resolved: [],
         llms_url: '',
-        llms_full_url: '',
         is_first_run: false,
     },
     preview: {
@@ -85,8 +87,8 @@ export function AppProvider( { children } ) {
                         available_taxonomies: data.available_taxonomies,
                         excluded_posts: data.excluded_posts,
                         excluded_terms_resolved: data.excluded_terms,
+                        featured_posts_resolved: data.featured_posts_resolved || [],
                         llms_url: data.llms_url,
-                        llms_full_url: data.llms_full_url,
                         is_first_run: data.is_first_run || false,
                     },
                 } );
