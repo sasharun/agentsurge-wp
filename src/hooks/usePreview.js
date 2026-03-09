@@ -7,10 +7,10 @@ export function usePreview() {
     const timerRef = useRef( null );
 
     const loadPreview = useCallback(
-        ( settings, tab ) => {
+        ( settings ) => {
             dispatch( { type: 'SET_PREVIEW', preview: { loading: true } } );
 
-            fetchPreview( settings, tab )
+            fetchPreview( settings )
                 .then( ( data ) => {
                     dispatch( {
                         type: 'SET_PREVIEW',
@@ -45,7 +45,7 @@ export function usePreview() {
         }
 
         timerRef.current = setTimeout( () => {
-            loadPreview( state.settings, state.preview.activeTab );
+            loadPreview( state.settings );
         }, 500 );
 
         return () => {
@@ -53,21 +53,7 @@ export function usePreview() {
                 clearTimeout( timerRef.current );
             }
         };
-    }, [ state.settings, state.preview.activeTab, state.ui.loaded, loadPreview ] );
+    }, [ state.settings, state.ui.loaded, loadPreview ] );
 
-    const setTab = useCallback(
-        ( tab ) => {
-            dispatch( { type: 'SET_PREVIEW', preview: { activeTab: tab } } );
-        },
-        [ dispatch ]
-    );
-
-    const setViewMode = useCallback(
-        ( mode ) => {
-            dispatch( { type: 'SET_PREVIEW', preview: { viewMode: mode } } );
-        },
-        [ dispatch ]
-    );
-
-    return { preview: state.preview, setTab, setViewMode, loadPreview };
+    return { preview: state.preview, loadPreview };
 }

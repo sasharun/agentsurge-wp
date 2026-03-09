@@ -141,6 +141,23 @@ export default function PostTypeSelector() {
                     ) ) }
                 </SortableContext>
             </DndContext>
+            <div className="as-mt-3 as-flex as-items-center as-gap-2">
+                <span className="as-text-[12px] as-text-neutral-500">
+                    { __( 'Max posts per section:', 'agentsurge-wp' ) }
+                </span>
+                <input
+                    type="number"
+                    min="1"
+                    max="500"
+                    value={ settings.max_posts_per_type ?? 50 }
+                    onChange={ ( e ) =>
+                        updateSettings( {
+                            max_posts_per_type: Math.max( 1, parseInt( e.target.value, 10 ) || 1 ),
+                        } )
+                    }
+                    className="as-w-16 as-text-[12px] as-text-center as-border as-border-neutral-200 as-rounded as-px-2 as-py-1 as-text-neutral-700 focus:as-outline-none focus:as-border-neutral-400"
+                />
+            </div>
         </div>
     );
 }

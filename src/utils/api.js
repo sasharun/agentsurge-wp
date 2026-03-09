@@ -18,11 +18,11 @@ export function saveSettings( settings ) {
     } );
 }
 
-export function fetchPreview( settings, type = 'summary' ) {
+export function fetchPreview( settings ) {
     return apiFetch( {
         url: BASE + 'preview',
         method: 'POST',
-        data: { settings, type },
+        data: { settings },
     } );
 }
 

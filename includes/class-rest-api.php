@@ -38,12 +38,6 @@ class Rest_API {
 				'callback'            => array( $this, 'handle_preview' ),
 				'permission_callback' => array( $this, 'require_manage_options' ),
 				'args'                => array(
-					'type'     => array(
-						'type'              => 'string',
-						'enum'              => array( 'summary', 'full' ),
-						'default'           => 'summary',
-						'sanitize_callback' => 'sanitize_text_field',
-					),
 					'settings' => array(
 						'type'     => 'object',
 						'required' => true,
@@ -145,12 +139,9 @@ class Rest_API {
 	 * POST /preview
 	 */
 	public function handle_preview( \WP_REST_Request $request ): \WP_REST_Response {
-		$type     = $request->get_param( 'type' );
 		$raw      = $request->get_param( 'settings' );
 		$settings = $this->sanitize_settings_input( (array) $raw );
-
-		$result = $this->generator->generate_preview( $settings, $type );
-
+		$result   = $this->generator->generate_preview( $settings );
 		return new \WP_REST_Response( $result, 200 );
 	}
 
@@ -240,7 +231,6 @@ class Rest_API {
 			'available_post_types' => $available_post_types,
 			'available_taxonomies' => $available_taxonomies,
 			'llms_url'             => home_url( '/llms.txt' ),
-			'llms_full_url'        => home_url( '/llms-full.txt' ),
 		);
 
 		return new \WP_REST_Response( $response, 200 );
@@ -370,6 +360,45 @@ class Rest_API {
 					continue;
 				}
 				$sanitized['excluded_terms'][ $taxonomy ] = array_map( 'absint', (array) $term_ids );
+			}
+		}
+
+		// max_posts_per_type: positive integer, clamped 1-500.
+		if ( isset( $raw['max_posts_per_type'] ) ) {
+			$sanitized['max_posts_per_type'] = min( 500, max( 1, absint( $raw['max_posts_per_type'] ) ) );
+		}
+
+		// custom_sections: array of { title, items: [{ title, url, description }] }.
+		if ( isset( $raw['custom_sections'] ) && is_array( $raw['custom_sections'] ) ) {
+			$sanitized['custom_sections'] = array();
+			foreach ( $raw['custom_sections'] as $section ) {
+				if ( ! is_array( $section ) ) {
+					continue;
+				}
+				$clean_title = sanitize_text_field( $section['title'] ?? '' );
+				if ( empty( $clean_title ) ) {
+					continue;
+				}
+				$clean_items = array();
+				foreach ( (array) ( $section['items'] ?? array() ) as $item ) {
+					if ( ! is_array( $item ) ) {
+						continue;
+					}
+					$item_title = sanitize_text_field( $item['title'] ?? '' );
+					$item_url   = esc_url_raw( $item['url'] ?? '' );
+					if ( empty( $item_title ) || empty( $item_url ) ) {
+						continue;
+					}
+					$clean_items[] = array(
+						'title'       => $item_title,
+						'url'         => $item_url,
+						'description' => sanitize_text_field( $item['description'] ?? '' ),
+					);
+				}
+				$sanitized['custom_sections'][] = array(
+					'title' => $clean_title,
+					'items' => $clean_items,
+				);
 			}
 		}
 

@@ -26,7 +26,6 @@ export default function Header() {
             </span>
             <div className="as-flex as-items-center as-gap-5">
                 <FileLink url={ meta.llms_url } label="llms.txt" />
-                <FileLink url={ meta.llms_full_url } label="llms-full.txt" />
             </div>
         </div>
     );

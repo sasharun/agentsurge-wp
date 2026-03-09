@@ -2,6 +2,7 @@ import SiteDescription from './SiteDescription';
 import PostTypeSelector from './PostTypeSelector';
 import PostExcluder from './PostExcluder';
 import TermExcluder from './TermExcluder';
+import CustomSections from './CustomSections';
 import ToolsSection from './ToolsSection';
 import FirstRunNotice from './FirstRunNotice';
 
@@ -21,6 +22,8 @@ export default function SettingsPanel() {
                 <PostExcluder />
                 <Divider />
                 <TermExcluder />
+                <Divider />
+                <CustomSections />
                 <Divider />
                 <ToolsSection />
             </div>

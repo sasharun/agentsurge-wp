@@ -9,6 +9,8 @@ const initialState = {
         post_types: [ 'post', 'page' ],
         excluded_ids: [],
         excluded_terms: {},
+        max_posts_per_type: 50,
+        custom_sections: [],
     },
     meta: {
         available_post_types: [],
@@ -21,8 +23,6 @@ const initialState = {
     },
     preview: {
         content: '',
-        activeTab: 'summary',
-        viewMode: 'source',
         loading: false,
         stats: { post_count: 0, estimated_tokens: 0, file_size_bytes: 0 },
     },
