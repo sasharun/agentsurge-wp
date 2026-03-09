@@ -395,16 +395,30 @@ class Generator {
 	 * Get a cleaned-up excerpt for a post.
 	 */
 	private function get_clean_excerpt( \WP_Post $post ): string {
-		$excerpt = $post->post_excerpt;
-
-		if ( empty( $excerpt ) ) {
-			$excerpt = wp_trim_words( wp_strip_all_tags( $post->post_content ), 30, '...' );
+		// 1. Use manually-written excerpt when available.
+		if ( ! empty( $post->post_excerpt ) ) {
+			$excerpt = wp_strip_all_tags( $post->post_excerpt );
+			return trim( preg_replace( '/\s+/', ' ', $excerpt ) );
 		}
 
-		// Remove line breaks.
-		$excerpt = preg_replace( '/\s+/', ' ', $excerpt );
+		// 2. Extract from body: strip markup and find first complete sentence.
+		$content = $post->post_content;
+		// Remove Gutenberg block comments.
+		$content = preg_replace( '/<!--\s*\/?wp:.*?-->/s', '', $content );
+		// Strip HTML.
+		$content = wp_strip_all_tags( $content );
+		// Decode entities.
+		$content = html_entity_decode( $content, ENT_QUOTES, 'UTF-8' );
+		// Normalize whitespace.
+		$content = preg_replace( '/\s+/', ' ', trim( $content ) );
 
-		return trim( $excerpt );
+		// Find first sentence that is at least 40 characters long.
+		if ( preg_match( '/^(.{40,250}[.!?])(?:\s|$)/', $content, $m ) ) {
+			return trim( $m[1] );
+		}
+
+		// 3. Fallback: first 30 words.
+		return wp_trim_words( $content, 30, '…' );
 	}
 
 	/**
@@ -513,13 +527,48 @@ class Generator {
 	}
 
 	/**
-	 * Placeholder for optional taxonomy archive section (implemented in A3).
+	 * Generate the Optional section listing taxonomy archives.
+	 * "Optional" has semantic meaning in the llmstxt.org spec:
+	 * LLMs can skip this section when context is limited.
 	 *
-	 * @param array $settings
-	 * @return string[]
+	 * @param  array $settings Current settings.
+	 * @return string[]        Lines to include in the Optional section (without the ## header).
 	 */
 	private function generate_optional_section( array $settings ): array {
-		return array();
+		// Only include Optional when Posts are enabled.
+		if ( ! in_array( 'post', $settings['post_types'] ?? array(), true ) ) {
+			return array();
+		}
+
+		$categories = get_categories( array(
+			'hide_empty' => true,
+			'number'     => 8,
+			'orderby'    => 'count',
+			'order'      => 'DESC',
+		) );
+
+		if ( empty( $categories ) ) {
+			return array();
+		}
+
+		$lines = array();
+		foreach ( $categories as $cat ) {
+			$count   = (int) $cat->count;
+			$url     = get_category_link( $cat->term_id );
+			$desc    = ! empty( $cat->description )
+				? $cat->description
+				: $cat->name . ' articles';
+			$lines[] = sprintf(
+				'- [Category: %s](%s): %s (%d %s)',
+				$cat->name,
+				$url,
+				$desc,
+				$count,
+				1 === $count ? 'post' : 'posts'
+			);
+		}
+
+		return $lines;
 	}
 
 	/**
