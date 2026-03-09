@@ -26,6 +26,46 @@ class Generator {
 	}
 
 	/**
+	 * Get a smart site description via multi-source fallback.
+	 * Used by the REST API when no description is saved.
+	 */
+	public function get_smart_description(): string {
+		// 1. WP Tagline (Settings > General > Tagline).
+		$tagline = get_bloginfo( 'description' );
+		if ( ! empty( trim( $tagline ) ) ) {
+			return $tagline;
+		}
+
+		// 2. First complete sentence from About/About-Us page.
+		foreach ( array( 'about', 'about-us', 'about-me', 'our-story' ) as $slug ) {
+			$page = get_page_by_path( $slug );
+			if ( $page && 'publish' === $page->post_status ) {
+				$content = wp_strip_all_tags( do_shortcode( $page->post_content ) );
+				$content = preg_replace( '/\s+/', ' ', trim( $content ) );
+				if ( preg_match( '/^(.{40,300}[.!?])/', $content, $m ) ) {
+					return trim( $m[1] );
+				}
+			}
+		}
+
+		// 3. Site name + top 3 categories.
+		$site_name  = get_bloginfo( 'name' );
+		$categories = get_categories( array(
+			'number'     => 3,
+			'orderby'    => 'count',
+			'order'      => 'DESC',
+			'hide_empty' => true,
+		) );
+		if ( ! empty( $categories ) ) {
+			$names = implode( ', ', wp_list_pluck( $categories, 'name' ) );
+			return sprintf( '%s — covering %s.', $site_name, strtolower( $names ) );
+		}
+
+		// 4. Just the site name.
+		return $site_name . '.';
+	}
+
+	/**
 	 * Get llms.txt content (summary version).
 	 */
 	public function get_llms_txt(): string {

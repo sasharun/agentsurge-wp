@@ -158,18 +158,26 @@ class Rest_API {
 	 * GET /settings
 	 */
 	public function handle_get_settings( \WP_REST_Request $request ): \WP_REST_Response {
+		$saved        = get_option( 'agentsurge_settings' );
+		$is_first_run = ( false === $saved );
+
+		// Smart defaults: auto-detect content when plugin has never been configured.
 		$defaults = array(
-			'site_description' => get_bloginfo( 'description' ),
-			'post_types'       => array( 'post', 'page' ),
+			'site_description' => '',
+			'post_types'       => $is_first_run ? $this->detect_post_types_with_content() : array( 'post', 'page' ),
 			'excluded_ids'     => array(),
 			'excluded_terms'   => array(),
 		);
 
-		$saved    = get_option( 'agentsurge_settings', $defaults );
-		$settings = wp_parse_args( $saved, $defaults );
+		$settings = wp_parse_args( $saved ?: array(), $defaults );
+
+		// Always ensure description has a value (smart fallback even for existing installs).
+		if ( empty( $settings['site_description'] ) ) {
+			$settings['site_description'] = $this->generator->get_smart_description();
+		}
 
 		// Available post types (excluding attachment).
-		$raw_post_types      = get_post_types( array( 'public' => true ), 'objects' );
+		$raw_post_types       = get_post_types( array( 'public' => true ), 'objects' );
 		$available_post_types = array();
 		foreach ( $raw_post_types as $pt ) {
 			if ( 'attachment' === $pt->name ) {
@@ -182,7 +190,7 @@ class Rest_API {
 		}
 
 		// Available taxonomies (public).
-		$raw_taxonomies      = get_taxonomies( array( 'public' => true ), 'objects' );
+		$raw_taxonomies       = get_taxonomies( array( 'public' => true ), 'objects' );
 		$available_taxonomies = array();
 		foreach ( $raw_taxonomies as $tax ) {
 			$available_taxonomies[] = array(
@@ -191,7 +199,7 @@ class Rest_API {
 			);
 		}
 
-		// Resolve excluded post IDs to objects.
+		// Resolve excluded post IDs to display objects.
 		$excluded_posts = array();
 		if ( ! empty( $settings['excluded_ids'] ) ) {
 			foreach ( $settings['excluded_ids'] as $post_id ) {
@@ -226,6 +234,7 @@ class Rest_API {
 
 		$response = array(
 			'settings'             => $settings,
+			'is_first_run'         => $is_first_run,
 			'excluded_posts'       => $excluded_posts,
 			'excluded_terms'       => $excluded_terms,
 			'available_post_types' => $available_post_types,
@@ -365,5 +374,25 @@ class Rest_API {
 		}
 
 		return $sanitized;
+	}
+
+	/**
+	 * Detect public post types that have at least one published post.
+	 *
+	 * @return string[]
+	 */
+	private function detect_post_types_with_content(): array {
+		$public_types = array_keys( get_post_types( array( 'public' => true ) ) );
+		$public_types = array_diff( $public_types, array( 'attachment' ) );
+
+		$types_with_content = array();
+		foreach ( $public_types as $type ) {
+			$count = wp_count_posts( $type );
+			if ( ! empty( $count->publish ) && (int) $count->publish > 0 ) {
+				$types_with_content[] = $type;
+			}
+		}
+
+		return ! empty( $types_with_content ) ? array_values( $types_with_content ) : array( 'post', 'page' );
 	}
 }
